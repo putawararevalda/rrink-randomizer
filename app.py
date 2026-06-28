@@ -2,14 +2,75 @@
 Railroad Ink - Seeded Dice Roller (Streamlit UI)
 """
 
+import base64
 import streamlit as st
 from datetime import date, datetime
+from pathlib import Path
 from railroad_ink_seed import (
     validate_seed, date_to_seed, generate_random_seed,
     roll_all_rounds, roll_challenge_cards,
     ROUNDS, BASE_DATE, SEED_CHARS,
     CHALLENGE_DICE_LABELS, BASE_DICE_LABELS,
 )
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _img_b64(path: str) -> str:
+    try:
+        return base64.b64encode(Path(path).read_bytes()).decode()
+    except Exception:
+        return ""
+
+
+def _dice_row_html(rolls: list, labels: list, revealed: bool) -> str:
+    """Render all dice for one round as a single flex-row HTML string."""
+    if not revealed:
+        placeholder = (
+            '<div style="flex:1;min-width:0;background:#12122a;border:1px dashed #2a2a4a;'
+            'border-radius:10px;aspect-ratio:1;display:flex;align-items:center;'
+            'justify-content:center;color:#2a2a4a;font-size:1.4rem">?</div>'
+        )
+        return (
+            '<div style="display:flex;gap:6px;margin-bottom:0.6rem">'
+            + placeholder * len(rolls)
+            + '</div>'
+        )
+
+    cells = []
+    for i, face in enumerate(rolls):
+        b64 = _img_b64(face.image_path)
+        img = (
+            f'<img src="data:image/jpeg;base64,{b64}" '
+            f'style="width:100%;border-radius:6px;display:block">'
+            if b64
+            else f'<div style="font-size:1.4rem;text-align:center;padding:0.5rem">{face.emoji}</div>'
+        )
+        lbl = labels[i].split("(")[1].rstrip(")")
+        badge = (
+            '<div style="font-size:0.5rem;font-weight:700;text-transform:uppercase;'
+            'background:#e63946;color:white;border-radius:3px;padding:1px 4px;'
+            'display:inline-block;margin-top:2px;letter-spacing:0.08em">Challenge</div>'
+            if face.challenge_only else ""
+        )
+        cells.append(
+            f'<div style="flex:1;min-width:0;text-align:center">'
+            f'{img}'
+            f'<div style="font-size:0.55rem;font-weight:600;text-transform:uppercase;'
+            f'letter-spacing:0.1em;color:#a09080;margin-top:3px">{lbl}</div>'
+            f'<div style="font-size:0.68rem;font-weight:600;color:#e8e0d0;'
+            f'line-height:1.2">{face.name}</div>'
+            f'{badge}'
+            f'</div>'
+        )
+
+    return (
+        '<div style="display:flex;gap:6px;margin-bottom:0.6rem">'
+        + "".join(cells)
+        + '</div>'
+    )
+
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -350,32 +411,8 @@ for r in results:
         if rnum == st.session_state.current_round + 1:
             if st.button("+", key=f"reveal_{rnum}"):
                 st.session_state.current_round = rnum
+                st.rerun()
 
-    cols = st.columns(4)
-
-    for i, (col, face) in enumerate(zip(cols, r["rolls"])):
-        with col:
-            if revealed:
-                img_path = face.image_path
-                try:
-                    st.image(img_path, use_container_width=True)
-                except Exception:
-                    st.markdown(f"<div style='font-size:2.5rem;text-align:center'>{face.emoji}</div>",
-                                unsafe_allow_html=True)
-
-                badge = '<span class="challenge-badge">Challenge</span>' if face.challenge_only else ""
-                st.markdown(
-                    f'<div class="die-card">'
-                    f'<div class="die-label">{labels[i].split("(")[1].rstrip(")")}</div>'
-                    f'<div class="die-name">{face.name}</div>'
-                    f'{badge}'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-            else:
-                st.markdown(
-                    '<div class="die-card-future">?</div>',
-                    unsafe_allow_html=True,
-                )
+    st.markdown(_dice_row_html(r["rolls"], labels, revealed), unsafe_allow_html=True)
 
     st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
