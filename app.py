@@ -1,0 +1,381 @@
+"""
+Railroad Ink - Seeded Dice Roller (Streamlit UI)
+"""
+
+import streamlit as st
+from datetime import date, datetime
+from railroad_ink_seed import (
+    validate_seed, date_to_seed, generate_random_seed,
+    roll_all_rounds, roll_challenge_cards,
+    ROUNDS, BASE_DATE, SEED_CHARS,
+    CHALLENGE_DICE_LABELS, BASE_DICE_LABELS,
+)
+
+# ---------------------------------------------------------------------------
+# Page config
+# ---------------------------------------------------------------------------
+
+st.set_page_config(
+    page_title="Railroad Ink Roller",
+    page_icon="🚂",
+    layout="wide",
+)
+
+# ---------------------------------------------------------------------------
+# Styling
+# ---------------------------------------------------------------------------
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600&display=swap');
+
+/* ── Base ── */
+html, body, [data-testid="stAppViewContainer"] {
+    background-color: #1a1a2e;
+    color: #e8e0d0;
+}
+[data-testid="stSidebar"] {
+    background-color: #16213e;
+    border-right: 2px solid #e63946;
+}
+[data-testid="stSidebar"] * { color: #e8e0d0 !important; }
+
+/* ── Header ── */
+.rr-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.2rem;
+    letter-spacing: 0.08em;
+    color: #e63946;
+    line-height: 1;
+    margin-bottom: 0;
+}
+.rr-subtitle {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #a09080;
+    margin-top: 0.2rem;
+    margin-bottom: 1.5rem;
+}
+
+/* ── Seed pill ── */
+.seed-display {
+    display: inline-block;
+    font-family: 'Bebas Neue', monospace;
+    font-size: 2rem;
+    letter-spacing: 0.25em;
+    background: #0f3460;
+    color: #e2c275;
+    padding: 0.3rem 1.2rem;
+    border-radius: 6px;
+    border: 1px solid #e2c275;
+    margin-bottom: 1rem;
+}
+
+/* ── Round header ── */
+.round-header {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.12em;
+    color: #e2c275;
+    border-bottom: 2px solid #e63946;
+    padding-bottom: 4px;
+    margin-bottom: 0.8rem;
+}
+.round-header.future {
+    color: #3a3a5c;
+    border-color: #3a3a5c;
+}
+
+/* ── Die card ── */
+.die-card {
+    background: #0f3460;
+    border: 1px solid #2a2a4a;
+    border-radius: 10px;
+    padding: 0.6rem 0.5rem 0.5rem;
+    text-align: center;
+    transition: border-color 0.2s;
+}
+.die-card:hover { border-color: #e2c275; }
+.die-label {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: #a09080;
+    margin-bottom: 0.3rem;
+}
+.die-name {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #e8e0d0;
+    margin-top: 0.3rem;
+    line-height: 1.2;
+}
+.challenge-badge {
+    display: inline-block;
+    font-size: 0.58rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    background: #e63946;
+    color: white;
+    border-radius: 3px;
+    padding: 1px 5px;
+    margin-top: 3px;
+}
+
+/* ── Future round placeholder ── */
+.die-card-future {
+    background: #12122a;
+    border: 1px dashed #2a2a4a;
+    border-radius: 10px;
+    padding: 1rem 0.5rem;
+    text-align: center;
+    color: #2a2a4a;
+    font-size: 1.5rem;
+}
+
+/* ── Divider ── */
+.rr-divider {
+    border: none;
+    border-top: 1px solid #2a2a4a;
+    margin: 1.2rem 0;
+}
+
+/* ── Challenge card section ── */
+.challenge-cards-header {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.15em;
+    color: #e63946;
+    border-bottom: 2px solid #e63946;
+    padding-bottom: 4px;
+    margin-bottom: 1rem;
+    text-transform: uppercase;
+}
+.challenge-card-box {
+    background: #1a0a10;
+    border: 2px solid #e63946;
+    border-radius: 10px;
+    padding: 1rem 0.8rem;
+    text-align: center;
+}
+.challenge-card-id {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    color: #e63946;
+    line-height: 1;
+    margin-bottom: 0.2rem;
+}
+.challenge-card-name {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #e8e0d0;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+/* ── Streamlit overrides ── */
+div[data-testid="stImage"] img {
+    border-radius: 8px;
+}
+.stSelectbox label, .stTextInput label, .stDateInput label,
+.stRadio label, .stNumberInput label {
+    color: #a09080 !important;
+    font-family: 'Inter', sans-serif;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+.stButton > button {
+    background: #e63946;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.1em;
+    padding: 0.4rem 1.2rem;
+    width: 100%;
+}
+.stButton > button:hover { background: #c1121f; }
+
+input[type="text"], input[type="number"] {
+    background: #0f3460 !important;
+    color: #e2c275 !important;
+    border: 1px solid #2a2a4a !important;
+    font-family: 'Bebas Neue', monospace !important;
+    letter-spacing: 0.2em !important;
+    font-size: 1.1rem !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
+# Sidebar — controls
+# ---------------------------------------------------------------------------
+
+with st.sidebar:
+    st.markdown('<div class="rr-title">🚂 RR INK</div>', unsafe_allow_html=True)
+    st.markdown('<div class="rr-subtitle">Seeded Dice Roller</div>', unsafe_allow_html=True)
+
+    # Edition toggle
+    edition = st.radio("Edition", ["Base Game", "Challenge"], horizontal=True)
+    challenge = edition == "Challenge"
+
+    st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
+
+    # Seed mode
+    seed_mode = st.selectbox("Seed mode", ["Random", "Manual", "By date", "Today"])
+
+    seed_str = None
+    error_msg = None
+
+    if seed_mode == "Manual":
+        raw = st.text_input("Seed (8 chars, A–Z / 0–9)", max_chars=8,
+                            placeholder="XD55DZ57").strip().upper()
+        if raw:
+            try:
+                seed_str = validate_seed(raw)
+            except ValueError as e:
+                error_msg = str(e)
+
+    elif seed_mode == "By date":
+        min_date = BASE_DATE
+        chosen = st.date_input("Date", value=date.today(), min_value=min_date)
+        try:
+            seed_str = date_to_seed(chosen)
+        except ValueError as e:
+            error_msg = str(e)
+
+    elif seed_mode == "Today":
+        try:
+            seed_str = date_to_seed(date.today())
+        except ValueError as e:
+            error_msg = str(e)
+
+    # Random: generate once per session, or on button press
+    if seed_mode == "Random":
+        if "random_seed" not in st.session_state:
+            st.session_state.random_seed = generate_random_seed()
+        seed_str = st.session_state.random_seed
+        if st.button("🎲 New random seed"):
+            st.session_state.random_seed = generate_random_seed()
+            seed_str = st.session_state.random_seed
+
+    st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
+
+    # Legend
+    labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
+    st.markdown("**Dice**")
+    for i, lbl in enumerate(labels):
+        st.markdown(f"<small style='color:#a09080'>Die {i+1}: {lbl.split('(')[1].rstrip(')')}</small>",
+                    unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
+# Main area
+# ---------------------------------------------------------------------------
+
+# Header
+st.markdown('<div class="rr-title">Railroad Ink</div>', unsafe_allow_html=True)
+st.markdown(
+    f'<div class="rr-subtitle">{"Challenge Edition" if challenge else "Base Game"} · Seeded Dice Roller</div>',
+    unsafe_allow_html=True,
+)
+
+if error_msg:
+    st.error(error_msg)
+    st.stop()
+
+if seed_str is None:
+    st.info("Enter a seed in the sidebar to get started.")
+    st.stop()
+
+# Show seed pill
+st.markdown(f'<div class="seed-display">{seed_str}</div>', unsafe_allow_html=True)
+if seed_mode == "By date":
+    st.caption(f"Date seed · {chosen.strftime('%B %d, %Y')}")
+elif seed_mode in ("Today", "Random"):
+    st.caption(f"{'Today · ' + date.today().isoformat() if seed_mode == 'Today' else 'Random seed'}")
+
+# Reset round counter when seed changes
+if st.session_state.get("last_seed") != seed_str:
+    st.session_state.current_round = 0
+    st.session_state.last_seed = seed_str
+if "current_round" not in st.session_state:
+    st.session_state.current_round = 0
+
+# Roll
+results = roll_all_rounds(seed_str, challenge=challenge)
+labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
+
+# ---------------------------------------------------------------------------
+# Challenge cards
+# ---------------------------------------------------------------------------
+
+st.markdown('<div class="challenge-cards-header">Challenge Card</div>', unsafe_allow_html=True)
+
+active_cards = roll_challenge_cards(seed_str)
+card_cols = st.columns(3)
+for col, card in zip(card_cols, active_cards):
+    with col:
+        st.markdown(
+            f'<div class="challenge-card-box">'
+            f'<div class="challenge-card-id">{card.id}</div>'
+            f'<div class="challenge-card-name">{card.name}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------------------
+# Rounds grid
+# ---------------------------------------------------------------------------
+
+for r in results:
+    rnum = r["round"]
+    revealed = rnum <= st.session_state.current_round
+
+    hdr_class = "round-header" if revealed else "round-header future"
+    hdr_col, btn_col = st.columns([9, 1])
+    with hdr_col:
+        st.markdown(f'<div class="{hdr_class}">Round {rnum}</div>', unsafe_allow_html=True)
+    with btn_col:
+        if rnum == st.session_state.current_round + 1:
+            if st.button("+", key=f"reveal_{rnum}"):
+                st.session_state.current_round = rnum
+
+    cols = st.columns(4)
+
+    for i, (col, face) in enumerate(zip(cols, r["rolls"])):
+        with col:
+            if revealed:
+                img_path = face.image_path
+                try:
+                    st.image(img_path, use_container_width=True)
+                except Exception:
+                    st.markdown(f"<div style='font-size:2.5rem;text-align:center'>{face.emoji}</div>",
+                                unsafe_allow_html=True)
+
+                badge = '<span class="challenge-badge">Challenge</span>' if face.challenge_only else ""
+                st.markdown(
+                    f'<div class="die-card">'
+                    f'<div class="die-label">{labels[i].split("(")[1].rstrip(")")}</div>'
+                    f'<div class="die-name">{face.name}</div>'
+                    f'{badge}'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+            else:
+                st.markdown(
+                    '<div class="die-card-future">?</div>',
+                    unsafe_allow_html=True,
+                )
+
+    st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
