@@ -1,9 +1,11 @@
 """
 Railroad Ink - Seed-Based Dice Roller
 ======================================
-Supports two editions:
-  - Base Game  (Deep Blue / Blazing Red)     : 9 route types, 4 dice
-  - Challenge  (Lush Green / Shining Yellow) : 15 route types, 4 dice
+Supports four editions:
+  - Base Game  (Deep Blue / Blazing Red)     : 9 route types, 4 dice, 7 rounds
+  - Challenge  (Lush Green / Shining Yellow) : 15 route types, 4 dice, 7 rounds
+  - Forest     (Lush Green Expansion)        : 6 dice (4 route + 2 forest), 6 rounds
+  - Trail      (Lush Green Expansion)        : 6 dice (4 route + 2 trail), 6 rounds
 
 Seed formats:
   - Manual  : 8-char alphanumeric string, e.g. "XD55DZ57"
@@ -14,6 +16,8 @@ Usage:
   python railroad_ink_seed.py                          # random seed, base game
   python railroad_ink_seed.py --seed XD55DZ57          # manual seed, base game
   python railroad_ink_seed.py --seed XD55DZ57 --challenge  # Challenge edition
+  python railroad_ink_seed.py --seed XD55DZ57 --forest     # Forest edition
+  python railroad_ink_seed.py --seed XD55DZ57 --trail      # Trail edition
   python railroad_ink_seed.py --date 2026-06-28        # date seed, base game
   python railroad_ink_seed.py --today --challenge      # today + Challenge edition
   python railroad_ink_seed.py --seed XD55DZ57 --json   # JSON output for Streamlit
@@ -29,9 +33,10 @@ from dataclasses import dataclass, field
 # Constants
 # ---------------------------------------------------------------------------
 
-BASE_DATE   = date(2026, 1, 1)
-ROUNDS      = 7
-SEED_CHARS  = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+BASE_DATE       = date(2026, 1, 1)
+ROUNDS          = 7
+EXPANSION_ROUNDS = 6
+SEED_CHARS      = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 # ---------------------------------------------------------------------------
 # Die face definitions
@@ -45,6 +50,7 @@ class DieFace:
     image_path: str         # relative path → drop JPGs here for Streamlit
     image_url: str = ""     # optional remote fallback
     challenge_only: bool = False   # True = Challenge edition only
+    expansion: str = ""     # "forest", "trail", etc.
 
 
 # ── Base game faces (both editions) ─────────────────────────────────────────
@@ -117,6 +123,134 @@ FACE_DOUBLE_CURVED_RAILWAY = DieFace(
     name="Double Curved Railway", emoji="🚂 ↩↩", symbol="DK",
     image_path="assets/dice/double_curved_railway.jpg",
     challenge_only=True,
+)
+
+# ── Forest expansion faces ──────────────────────────────────────────────────
+
+FACE_FOREST_STRAIGHT_HIGHWAY = DieFace(
+    name="Forest Straight Highway", emoji="🌲🛣️→", symbol="FSH",
+    image_path="assets/dice/forest_straight_highway.jpg",
+    expansion="forest",
+)
+FACE_FOREST_CURVED_HIGHWAY = DieFace(
+    name="Forest Curved Highway", emoji="🌲🛣️↩", symbol="FCH",
+    image_path="assets/dice/forest_curved_highway.jpg",
+    expansion="forest",
+)
+FACE_FOREST_STRAIGHT_RAILWAY = DieFace(
+    name="Forest Straight Railway", emoji="🌲🚂→", symbol="FSR",
+    image_path="assets/dice/forest_straight_railway.jpg",
+    expansion="forest",
+)
+FACE_FOREST_CURVED_RAILWAY = DieFace(
+    name="Forest Curved Railway", emoji="🌲🚂↩", symbol="FCR",
+    image_path="assets/dice/forest_curved_railway.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TJUNC_HIGHWAY = DieFace(
+    name="Forest T-Junction Highway", emoji="🌲🛣️⊤", symbol="FTH",
+    image_path="assets/dice/forest_tjunction_highway.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TJUNC_RAILWAY = DieFace(
+    name="Forest T-Junction Railway", emoji="🌲🚂⊤", symbol="FTR",
+    image_path="assets/dice/forest_tjunction_railway.jpg",
+    expansion="forest",
+)
+
+FACE_FOREST_TREES_SPARSE = DieFace(
+    name="Forest Grove (4 Trees)", emoji="🌲🌲", symbol="FT4",
+    image_path="assets/dice/forest_trees_sparse.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TREES_DENSE = DieFace(
+    name="Dense Forest (6 Trees)", emoji="🌲🌲🌲", symbol="FT6",
+    image_path="assets/dice/forest_trees_dense.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TREES_CLEARING = DieFace(
+    name="Forest Clearing (3 Trees)", emoji="🌲🌿", symbol="FT3",
+    image_path="assets/dice/forest_trees_clearing.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TREES_CLUSTER = DieFace(
+    name="Tree Cluster (5 Trees)", emoji="🌲🌳🌲", symbol="FT5",
+    image_path="assets/dice/forest_trees_cluster.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TREES_WOODS = DieFace(
+    name="Deep Woods (4 Trees)", emoji="🌲🪵", symbol="FT4B",
+    image_path="assets/dice/forest_trees_woods.jpg",
+    expansion="forest",
+)
+FACE_FOREST_TREES_ANCIENT = DieFace(
+    name="Ancient Forest (6 Trees)", emoji="🌳🌲🌳", symbol="FT6B",
+    image_path="assets/dice/forest_trees_ancient.jpg",
+    expansion="forest",
+)
+
+# ── Trail expansion faces ───────────────────────────────────────────────────
+
+FACE_TRAIL_STRAIGHT_HIGHWAY = DieFace(
+    name="Trail Straight Highway (Dual)", emoji="🥾🛣️→", symbol="TSH",
+    image_path="assets/dice/trail_straight_highway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_CURVED_HIGHWAY = DieFace(
+    name="Trail Curved Highway", emoji="🥾🛣️↩", symbol="TCH",
+    image_path="assets/dice/trail_curved_highway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_TJUNC_HIGHWAY = DieFace(
+    name="Trail T-Junction Highway", emoji="🥾🛣️⊤", symbol="TTH",
+    image_path="assets/dice/trail_tjunction_highway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_STRAIGHT_HIGHWAY_SINGLE = DieFace(
+    name="Trail Straight Highway (Single)", emoji="🥾🛣️1", symbol="TSH1",
+    image_path="assets/dice/trail_straight_highway_single.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_CURVED_HIGHWAY_DUAL = DieFace(
+    name="Trail Curved Highway (Dual)", emoji="🥾🛣️↩2", symbol="TCH2",
+    image_path="assets/dice/trail_curved_highway_dual.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_OVERPASS = DieFace(
+    name="Trail Overpass", emoji="🥾🌉", symbol="TOP",
+    image_path="assets/dice/trail_overpass.jpg",
+    expansion="trail",
+)
+
+FACE_TRAIL_STRAIGHT_RAILWAY = DieFace(
+    name="Trail Straight Railway (Dual)", emoji="🥾🚂→", symbol="TSR",
+    image_path="assets/dice/trail_straight_railway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_CURVED_RAILWAY = DieFace(
+    name="Trail Curved Railway", emoji="🥾🚂↩", symbol="TCR",
+    image_path="assets/dice/trail_curved_railway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_TJUNC_RAILWAY = DieFace(
+    name="Trail T-Junction Railway", emoji="🥾🚂⊤", symbol="TTR",
+    image_path="assets/dice/trail_tjunction_railway.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_STRAIGHT_STATION = DieFace(
+    name="Trail Straight Station", emoji="🥾🏛️→", symbol="TSS",
+    image_path="assets/dice/trail_straight_station.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_CURVED_STATION = DieFace(
+    name="Trail Curved Station", emoji="🥾🏛️↩", symbol="TCS",
+    image_path="assets/dice/trail_curved_station.jpg",
+    expansion="trail",
+)
+FACE_TRAIL_STRAIGHT_RAILWAY_SINGLE = DieFace(
+    name="Trail Straight Railway (Single)", emoji="🥾🚂1", symbol="TSR1",
+    image_path="assets/dice/trail_straight_railway_single.jpg",
+    expansion="trail",
 )
 
 # ---------------------------------------------------------------------------
@@ -208,31 +342,135 @@ CHALLENGE_DICE_LABELS = [
     "Die 4 (T-junc/Curve/OP)",
 ]
 
+# ── Forest expansion ─────────────────────────────────────────────────────────
+
+FOREST_DICE_ROUTES = [
+    FACE_FOREST_STRAIGHT_HIGHWAY,
+    FACE_FOREST_CURVED_HIGHWAY,
+    FACE_FOREST_STRAIGHT_RAILWAY,
+    FACE_FOREST_CURVED_RAILWAY,
+    FACE_FOREST_TJUNC_HIGHWAY,
+    FACE_FOREST_TJUNC_RAILWAY,
+]
+
+FOREST_DICE_TREES = [
+    FACE_FOREST_TREES_SPARSE,
+    FACE_FOREST_TREES_DENSE,
+    FACE_FOREST_TREES_CLEARING,
+    FACE_FOREST_TREES_CLUSTER,
+    FACE_FOREST_TREES_WOODS,
+    FACE_FOREST_TREES_ANCIENT,
+]
+
+FOREST_DICE_POOL = [
+    BASE_DICE_A,
+    BASE_DICE_A,
+    CHALLENGE_DICE_3,
+    CHALLENGE_DICE_4,
+    FOREST_DICE_ROUTES,
+    FOREST_DICE_TREES,
+]
+FOREST_DICE_LABELS = [
+    "Die 1 (Route A)",
+    "Die 2 (Route A)",
+    "Die 3 (Station/Dead-End)",
+    "Die 4 (T-junc/Curve/OP)",
+    "Die 5 (Forest Routes)",
+    "Die 6 (Forest Trees)",
+]
+
+# ── Trail expansion ──────────────────────────────────────────────────────────
+
+TRAIL_DICE_HIGHWAY = [
+    FACE_TRAIL_STRAIGHT_HIGHWAY,
+    FACE_TRAIL_CURVED_HIGHWAY,
+    FACE_TRAIL_TJUNC_HIGHWAY,
+    FACE_TRAIL_STRAIGHT_HIGHWAY_SINGLE,
+    FACE_TRAIL_CURVED_HIGHWAY_DUAL,
+    FACE_TRAIL_OVERPASS,
+]
+
+TRAIL_DICE_RAILWAY = [
+    FACE_TRAIL_STRAIGHT_RAILWAY,
+    FACE_TRAIL_CURVED_RAILWAY,
+    FACE_TRAIL_TJUNC_RAILWAY,
+    FACE_TRAIL_STRAIGHT_STATION,
+    FACE_TRAIL_CURVED_STATION,
+    FACE_TRAIL_STRAIGHT_RAILWAY_SINGLE,
+]
+
+TRAIL_DICE_POOL = [
+    BASE_DICE_A,
+    BASE_DICE_A,
+    CHALLENGE_DICE_3,
+    CHALLENGE_DICE_4,
+    TRAIL_DICE_HIGHWAY,
+    TRAIL_DICE_RAILWAY,
+]
+TRAIL_DICE_LABELS = [
+    "Die 1 (Route A)",
+    "Die 2 (Route A)",
+    "Die 3 (Station/Dead-End)",
+    "Die 4 (T-junc/Curve/OP)",
+    "Die 5 (Trail Highway)",
+    "Die 6 (Trail Railway)",
+]
+
 # ---------------------------------------------------------------------------
-# Challenge cards
+# Goal / Challenge cards
 # ---------------------------------------------------------------------------
 
 @dataclass
 class ChallengeCard:
-    id: str      # "A" through "F"
+    id: str      # "A"-"F", "FA"-"FC", "TA"-"TC"
     name: str
+    description: str = ""
+    expansion: str = ""
 
 
 CHALLENGE_CARDS: list = [
-    ChallengeCard("A", "Card A"),
-    ChallengeCard("B", "Card B"),
-    ChallengeCard("C", "Card C"),
-    ChallengeCard("D", "Card D"),
-    ChallengeCard("E", "Card E"),
-    ChallengeCard("F", "Card F"),
+    ChallengeCard("A", "5 Central Spaces", "Draw anything in at least 5 Central Spaces"),
+    ChallengeCard("B", "Activate 3 Villages", "Activate 3 Villages with Stations"),
+    ChallengeCard("C", "Full Row / Column", "Fill all spaces of a single row or column"),
+    ChallengeCard("D", "3 Corner Spaces", "Draw anything in at least 3 corner spaces"),
+    ChallengeCard("E", "3x3 Area Filled", "Fill all spaces in any 3x3 area"),
+    ChallengeCard("F", "Circular Route", "Create a closed circular path starting and ending at the same point"),
+]
+
+FOREST_GOAL_CARDS: list = [
+    ChallengeCard("FA", "5 Separate Forests", "Draw at least 5 separate Forests (can be merged later)", expansion="forest"),
+    ChallengeCard("FB", "Diagonal Tree Streak", "Draw an uninterrupted streak of 4 diagonally adjacent spaces with Trees", expansion="forest"),
+    ChallengeCard("FC", "Trees Near Exits", "Draw Trees in at least 4 spaces adjacent to Exits", expansion="forest"),
+]
+
+TRAIL_GOAL_CARDS: list = [
+    ChallengeCard("TA", "Row/Col Trail Streak", "Draw Trails in 5 adjacent spaces on the same row or column", expansion="trail"),
+    ChallengeCard("TB", "Station Trail Hub", "Connect at least 3 Trails to the same Station", expansion="trail"),
+    ChallengeCard("TC", "Central Area Trails", "Draw Trails in 5 spaces in the Central Area", expansion="trail"),
 ]
 
 
-def roll_challenge_cards(seed_str: str) -> list:
-    """Pick 3 of 6 challenge cards deterministically from the seed."""
+def roll_challenge_cards(seed_str: str, edition: str = "challenge") -> list:
+    """
+    Pick 3 goal cards deterministically from seed string.
+    - Challenge: 3 cards from basic cards (A-F)
+    - Forest: 2 basic cards (A-F) + 1 Forest expansion card (FA-FC)
+    - Trail: 2 basic cards (A-F) + 1 Trail expansion card (TA-TC)
+    """
+    ed = edition.lower().strip()
     card_seed = int(hashlib.md5((seed_str + ":cards").encode()).hexdigest(), 16)
     rng = random.Random(card_seed)
-    return rng.sample(CHALLENGE_CARDS, 3)
+
+    if ed == "forest":
+        basic = rng.sample(CHALLENGE_CARDS, 2)
+        exp = [rng.choice(FOREST_GOAL_CARDS)]
+        return basic + exp
+    elif ed == "trail":
+        basic = rng.sample(CHALLENGE_CARDS, 2)
+        exp = [rng.choice(TRAIL_GOAL_CARDS)]
+        return basic + exp
+    else:
+        return rng.sample(CHALLENGE_CARDS, 3)
 
 # ---------------------------------------------------------------------------
 # Seed utilities
@@ -268,26 +506,45 @@ def generate_random_seed() -> str:
     return ''.join(random.choices(SEED_CHARS, k=8))
 
 # ---------------------------------------------------------------------------
-# Core roller
+# Edition configuration & Core roller
 # ---------------------------------------------------------------------------
 
-def roll_all_rounds(seed_str: str, challenge: bool = False) -> list:
+def get_edition_config(edition: str = "base", challenge: bool = False) -> tuple[int, list, list]:
     """
-    Deterministically roll 4 dice × 7 rounds from a seed string.
+    Returns (num_rounds, dice_pool, dice_labels) for the given edition.
+    """
+    ed = edition.lower().strip()
+    if challenge and ed == "base":
+        ed = "challenge"
+
+    if ed in ("forest", "forest edition"):
+        return EXPANSION_ROUNDS, FOREST_DICE_POOL, FOREST_DICE_LABELS
+    elif ed in ("trail", "trail edition"):
+        return EXPANSION_ROUNDS, TRAIL_DICE_POOL, TRAIL_DICE_LABELS
+    elif ed in ("challenge", "challenge edition"):
+        return ROUNDS, CHALLENGE_DICE_POOL, CHALLENGE_DICE_LABELS
+    else:
+        return ROUNDS, BASE_DICE_POOL, BASE_DICE_LABELS
+
+
+def roll_all_rounds(seed_str: str, edition: str = "base", challenge: bool = False) -> list:
+    """
+    Deterministically roll dice for each round from a seed string.
 
     Args:
         seed_str  : validated 8-char seed
-        challenge : True = Challenge edition dice pool
+        edition   : "base", "challenge", "forest", or "trail"
+        challenge : True = Challenge edition dice pool (backwards compatibility)
 
     Returns:
         list of {"round": int, "rolls": [DieFace, ...]}
     """
-    seed_int   = seed_to_int(seed_str)
-    rng        = random.Random(seed_int)
-    dice_pool  = CHALLENGE_DICE_POOL if challenge else BASE_DICE_POOL
+    seed_int = seed_to_int(seed_str)
+    rng = random.Random(seed_int)
+    num_rounds, dice_pool, _ = get_edition_config(edition=edition, challenge=challenge)
 
     results = []
-    for round_num in range(1, ROUNDS + 1):
+    for round_num in range(1, num_rounds + 1):
         rolls = [rng.choice(die_faces) for die_faces in dice_pool]
         results.append({"round": round_num, "rolls": rolls})
     return results
@@ -297,25 +554,25 @@ def roll_all_rounds(seed_str: str, challenge: bool = False) -> list:
 # ---------------------------------------------------------------------------
 
 W   = 24
-DIV = "─" * (10 + W * 4)
 
 
-def print_header(seed_str: str, source: str, challenge: bool):
-    edition = "CHALLENGE EDITION" if challenge else "BASE GAME"
+def print_header(seed_str: str, source: str, edition: str = "base", challenge: bool = False):
+    num_rounds, _, labels = get_edition_config(edition=edition, challenge=challenge)
+    ed_name = "CHALLENGE" if challenge else edition.upper()
+    div = "─" * (10 + W * len(labels))
     print()
-    print("╔══════════════════════════════════════════════════════════════════════════╗")
-    print("║              RAILROAD INK  ·  SEEDED DICE ROLLER                        ║")
-    print("╚══════════════════════════════════════════════════════════════════════════╝")
+    print("╔" + "═" * (8 + W * len(labels)) + "╗")
+    print(f"║{'RAILROAD INK  ·  SEEDED DICE ROLLER':^{8 + W * len(labels)}}║")
+    print("╚" + "═" * (8 + W * len(labels)) + "╝")
     print(f"  Seed    : {seed_str}   ({source})")
-    print(f"  Edition : {edition}")
-    print(f"  Rounds  : {ROUNDS}")
+    print(f"  Edition : {ed_name}")
+    print(f"  Rounds  : {num_rounds}")
     print()
-    labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
     hdr = f"  {'Round':^7}  "
     for label in labels:
         hdr += f"  {label:<{W}}"
     print(hdr)
-    print(DIV)
+    print(div)
 
 
 def print_results(results: list):
@@ -329,11 +586,12 @@ def print_results(results: list):
         print()
 
 
-def print_summary(results: list, challenge: bool):
-    print(DIV)
+def print_summary(results: list, edition: str = "base", challenge: bool = False):
+    _, _, labels = get_edition_config(edition=edition, challenge=challenge)
+    div = "─" * (10 + W * len(labels))
+    print(div)
     print("  Compact summary (symbol codes):")
     print()
-    labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
     hdr = f"  {'Round':^7}  " + "  ".join(f"{l.split()[1]:^6}" for l in labels)
     print(hdr)
     print("  " + "─" * (len(hdr) - 2))
@@ -347,42 +605,35 @@ def print_summary(results: list, challenge: bool):
     used_symbols = {face.symbol: face for r in results for face in r["rolls"]}
     print("  Symbol key (faces rolled this game):")
     for sym, face in sorted(used_symbols.items()):
-        tag = " ★ Challenge" if face.challenge_only else ""
+        tag = ""
+        if face.challenge_only:
+            tag = " ★ Challenge"
+        elif face.expansion:
+            tag = f" 🌲 {face.expansion.capitalize()}" if face.expansion == "forest" else f" 🥾 {face.expansion.capitalize()}"
         print(f"    {sym}  =  {face.emoji}  {face.name}{tag}")
     print()
     print("  Image assets → assets/dice/<name>.jpg  (ready for st.image() in Streamlit)")
-    print(DIV)
+    print(div)
     print()
 
 
-def print_all(seed_str: str, source: str, results: list, challenge: bool):
-    print_header(seed_str, source, challenge)
+def print_all(seed_str: str, source: str, results: list, edition: str = "base", challenge: bool = False):
+    print_header(seed_str, source, edition=edition, challenge=challenge)
     print_results(results)
-    print_summary(results, challenge)
+    print_summary(results, edition=edition, challenge=challenge)
 
 # ---------------------------------------------------------------------------
 # Streamlit-ready data export
 # ---------------------------------------------------------------------------
 
-def to_streamlit_data(seed_str: str, results: list, challenge: bool) -> dict:
-    """
-    Structured dict for Streamlit consumption.
-
-    Streamlit usage:
-        data = to_streamlit_data(seed_str, results, challenge)
-        for round_data in data["results"]:
-            cols = st.columns(4)
-            for col, roll in zip(cols, round_data["rolls"]):
-                with col:
-                    st.image(roll["image_path"])
-                    st.caption(roll["name"])
-    """
-    labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
+def to_streamlit_data(seed_str: str, results: list, edition: str = "base", challenge: bool = False) -> dict:
+    num_rounds, _, labels = get_edition_config(edition=edition, challenge=challenge)
+    ed_name = "challenge" if challenge else edition.lower()
     return {
         "seed":      seed_str,
-        "edition":   "challenge" if challenge else "base",
+        "edition":   ed_name,
         "base_date": BASE_DATE.isoformat(),
-        "rounds":    ROUNDS,
+        "rounds":    num_rounds,
         "dice":      [{"label": l} for l in labels],
         "results": [
             {
@@ -397,6 +648,7 @@ def to_streamlit_data(seed_str: str, results: list, challenge: bool) -> dict:
                         "image_path":     face.image_path,
                         "image_url":      face.image_url,
                         "challenge_only": face.challenge_only,
+                        "expansion":      face.expansion,
                     }
                     for i, face in enumerate(r["rolls"])
                 ],
@@ -418,8 +670,10 @@ Examples:
   python railroad_ink_seed.py                           # random seed, base game
   python railroad_ink_seed.py --seed XD55DZ57           # manual seed, base game
   python railroad_ink_seed.py --seed XD55DZ57 --challenge  # Challenge edition
+  python railroad_ink_seed.py --seed XD55DZ57 --forest     # Forest edition
+  python railroad_ink_seed.py --seed XD55DZ57 --trail      # Trail edition
   python railroad_ink_seed.py --date 2026-01-01         # date seed (= 00000000)
-  python railroad_ink_seed.py --today --challenge       # today + Challenge edition
+  python railroad_ink_seed.py --today --forest          # today + Forest edition
   python railroad_ink_seed.py --seed XD55DZ57 --json    # JSON for Streamlit
         """
     )
@@ -431,8 +685,15 @@ Examples:
     group.add_argument("--today", action="store_true",
                        help="Use today's date as seed (daily challenge mode)")
 
+    parser.add_argument("--edition", "-e", type=str, default=None,
+                        choices=["base", "challenge", "forest", "trail"],
+                        help="Edition to play: base, challenge, forest, trail")
     parser.add_argument("--challenge", "-c", action="store_true",
-                        help="Use Challenge edition dice (Lush Green / Shining Yellow)")
+                        help="Shortcut for --edition challenge")
+    parser.add_argument("--forest", action="store_true",
+                        help="Shortcut for --edition forest")
+    parser.add_argument("--trail", action="store_true",
+                        help="Shortcut for --edition trail")
     parser.add_argument("--json", action="store_true",
                         help="Output structured JSON instead of terminal display")
     return parser.parse_args()
@@ -440,6 +701,18 @@ Examples:
 
 def main():
     args = parse_args()
+
+    # --- Resolve edition ---
+    if args.edition:
+        edition = args.edition
+    elif args.forest:
+        edition = "forest"
+    elif args.trail:
+        edition = "trail"
+    elif args.challenge:
+        edition = "challenge"
+    else:
+        edition = "base"
 
     # --- Resolve seed ---
     if args.seed:
@@ -473,15 +746,15 @@ def main():
         source = "random"
 
     # --- Roll ---
-    results = roll_all_rounds(seed_str, challenge=args.challenge)
+    results = roll_all_rounds(seed_str, edition=edition)
 
     # --- Output ---
     if args.json:
         import json
-        data = to_streamlit_data(seed_str, results, challenge=args.challenge)
+        data = to_streamlit_data(seed_str, results, edition=edition)
         print(json.dumps(data, indent=2, ensure_ascii=False))
     else:
-        print_all(seed_str, source, results, challenge=args.challenge)
+        print_all(seed_str, source, results, edition=edition)
 
 
 if __name__ == "__main__":

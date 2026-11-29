@@ -8,9 +8,8 @@ from datetime import date, datetime
 from pathlib import Path
 from railroad_ink_seed import (
     validate_seed, date_to_seed, generate_random_seed,
-    roll_all_rounds, roll_challenge_cards,
-    ROUNDS, BASE_DATE, SEED_CHARS,
-    CHALLENGE_DICE_LABELS, BASE_DICE_LABELS,
+    roll_all_rounds, roll_challenge_cards, get_edition_config,
+    ROUNDS, EXPANSION_ROUNDS, BASE_DATE, SEED_CHARS,
 )
 
 # ---------------------------------------------------------------------------
@@ -33,7 +32,7 @@ def _dice_row_html(rolls: list, labels: list, revealed: bool) -> str:
             'justify-content:center;color:#2a2a4a;font-size:1.4rem">?</div>'
         )
         return (
-            '<div style="display:flex;gap:6px;margin-bottom:0.6rem">'
+            '<div style="display:flex;gap:8px;margin-bottom:0.6rem">'
             + placeholder * len(rolls)
             + '</div>'
         )
@@ -45,28 +44,43 @@ def _dice_row_html(rolls: list, labels: list, revealed: bool) -> str:
             f'<img src="data:image/jpeg;base64,{b64}" '
             f'style="width:100%;border-radius:6px;display:block">'
             if b64
-            else f'<div style="font-size:1.4rem;text-align:center;padding:0.5rem">{face.emoji}</div>'
+            else f'<div style="font-size:1.6rem;text-align:center;padding:0.5rem">{face.emoji}</div>'
         )
-        lbl = labels[i].split("(")[1].rstrip(")")
-        badge = (
-            '<div style="font-size:0.5rem;font-weight:700;text-transform:uppercase;'
-            'background:#e63946;color:white;border-radius:3px;padding:1px 4px;'
-            'display:inline-block;margin-top:2px;letter-spacing:0.08em">Challenge</div>'
-            if face.challenge_only else ""
-        )
+        lbl = labels[i].split("(")[1].rstrip(")") if "(" in labels[i] else labels[i]
+        
+        badge = ""
+        if face.challenge_only:
+            badge = (
+                '<div style="font-size:0.5rem;font-weight:700;text-transform:uppercase;'
+                'background:#e63946;color:white;border-radius:3px;padding:1px 4px;'
+                'display:inline-block;margin-top:2px;letter-spacing:0.08em">Challenge</div>'
+            )
+        elif getattr(face, "expansion", "") == "forest":
+            badge = (
+                '<div style="font-size:0.5rem;font-weight:700;text-transform:uppercase;'
+                'background:#2d6a4f;color:#d8f3dc;border-radius:3px;padding:1px 4px;'
+                'display:inline-block;margin-top:2px;letter-spacing:0.08em">Forest</div>'
+            )
+        elif getattr(face, "expansion", "") == "trail":
+            badge = (
+                '<div style="font-size:0.5rem;font-weight:700;text-transform:uppercase;'
+                'background:#588157;color:#e9f5db;border-radius:3px;padding:1px 4px;'
+                'display:inline-block;margin-top:2px;letter-spacing:0.08em">Trail</div>'
+            )
+
         cells.append(
-            f'<div style="flex:1;min-width:0;text-align:center">'
+            f'<div style="flex:1;min-width:0;text-align:center;background:#0f3460;padding:6px;border-radius:8px;border:1px solid #2a2a4a">'
             f'{img}'
             f'<div style="font-size:0.55rem;font-weight:600;text-transform:uppercase;'
-            f'letter-spacing:0.1em;color:#a09080;margin-top:3px">{lbl}</div>'
-            f'<div style="font-size:0.68rem;font-weight:600;color:#e8e0d0;'
-            f'line-height:1.2">{face.name}</div>'
+            f'letter-spacing:0.08em;color:#a09080;margin-top:4px">{lbl}</div>'
+            f'<div style="font-size:0.65rem;font-weight:600;color:#e8e0d0;'
+            f'line-height:1.2;margin-top:1px">{face.name}</div>'
             f'{badge}'
             f'</div>'
         )
 
     return (
-        '<div style="display:flex;gap:6px;margin-bottom:0.6rem">'
+        '<div style="display:flex;gap:8px;margin-bottom:0.6rem">'
         + "".join(cells)
         + '</div>'
     )
@@ -149,57 +163,6 @@ html, body, [data-testid="stAppViewContainer"] {
     border-color: #3a3a5c;
 }
 
-/* ── Die card ── */
-.die-card {
-    background: #0f3460;
-    border: 1px solid #2a2a4a;
-    border-radius: 10px;
-    padding: 0.6rem 0.5rem 0.5rem;
-    text-align: center;
-    transition: border-color 0.2s;
-}
-.die-card:hover { border-color: #e2c275; }
-.die-label {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.65rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    color: #a09080;
-    margin-bottom: 0.3rem;
-}
-.die-name {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: #e8e0d0;
-    margin-top: 0.3rem;
-    line-height: 1.2;
-}
-.challenge-badge {
-    display: inline-block;
-    font-size: 0.58rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    background: #e63946;
-    color: white;
-    border-radius: 3px;
-    padding: 1px 5px;
-    margin-top: 3px;
-}
-
-/* ── Future round placeholder ── */
-.die-card-future {
-    background: #12122a;
-    border: 1px dashed #2a2a4a;
-    border-radius: 10px;
-    padding: 1rem 0.5rem;
-    text-align: center;
-    color: #2a2a4a;
-    font-size: 1.5rem;
-}
-
 /* ── Divider ── */
 .rr-divider {
     border: none;
@@ -207,7 +170,7 @@ html, body, [data-testid="stAppViewContainer"] {
     margin: 1.2rem 0;
 }
 
-/* ── Challenge card section ── */
+/* ── Goal card section ── */
 .challenge-cards-header {
     font-family: 'Bebas Neue', sans-serif;
     font-size: 1.4rem;
@@ -219,26 +182,62 @@ html, body, [data-testid="stAppViewContainer"] {
     text-transform: uppercase;
 }
 .challenge-card-box {
-    background: #1a0a10;
+    background: #151528;
     border: 2px solid #e63946;
     border-radius: 10px;
     padding: 1rem 0.8rem;
     text-align: center;
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
 }
+.challenge-card-box.forest-card {
+    border-color: #2d6a4f;
+    background: #0f241a;
+}
+.challenge-card-box.trail-card {
+    border-color: #588157;
+    background: #172417;
+}
+
 .challenge-card-id {
     font-family: 'Bebas Neue', sans-serif;
-    font-size: 2.8rem;
+    font-size: 2.5rem;
     color: #e63946;
     line-height: 1;
     margin-bottom: 0.2rem;
 }
+.forest-card .challenge-card-id { color: #52b788; }
+.trail-card .challenge-card-id { color: #a3b18a; }
+
 .challenge-card-name {
     font-family: 'Inter', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #e8e0d0;
     text-transform: uppercase;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
+}
+.challenge-card-desc {
+    font-family: 'Inter', sans-serif;
+    font-size: 0.72rem;
+    color: #a09080;
+    margin-top: 0.35rem;
+    line-height: 1.25;
+}
+
+/* ── Rules Banner ── */
+.rules-banner {
+    background: #12122a;
+    border-left: 3px solid #e2c275;
+    padding: 0.6rem 0.8rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    color: #c9c0b0;
+    line-height: 1.4;
+    margin-top: 0.6rem;
 }
 
 /* ── Streamlit overrides ── */
@@ -286,8 +285,7 @@ with st.sidebar:
     st.markdown('<div class="rr-subtitle">Seeded Dice Roller</div>', unsafe_allow_html=True)
 
     # Edition toggle
-    edition = st.radio("Edition", ["Base Game", "Challenge"], horizontal=True)
-    challenge = edition == "Challenge"
+    edition = st.radio("Edition", ["Base Game", "Challenge", "Forest", "Trail"], horizontal=False)
 
     st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
 
@@ -331,21 +329,73 @@ with st.sidebar:
 
     st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
 
-    # Legend
-    labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
-    st.markdown("**Dice**")
+    # Legend & Rules for the selected edition
+    num_rounds, _, labels = get_edition_config(edition=edition)
+    st.markdown(f"**Dice ({len(labels)} dice · {num_rounds} rounds)**")
     for i, lbl in enumerate(labels):
-        st.markdown(f"<small style='color:#a09080'>Die {i+1}: {lbl.split('(')[1].rstrip(')')}</small>",
+        sub_lbl = lbl.split('(')[1].rstrip(')') if '(' in lbl else lbl
+        st.markdown(f"<small style='color:#a09080'>Die {i+1}: {sub_lbl}</small>",
                     unsafe_allow_html=True)
+
+    # Edition quick rules guide
+    if edition == "Forest":
+        st.markdown(
+            '<div class="rules-banner">'
+            '🌲 <b>Forest Expansion Rules:</b><br>'
+            '• 6 rounds total.<br>'
+            '• Forest dice are <i>optional</i> to draw.<br>'
+            '• Do <i>not</i> need to connect to existing routes or trees.<br>'
+            '• Score your top 2 largest forests (2 pts/tile for largest, 1 pt/tile for 2nd).'
+            '</div>',
+            unsafe_allow_html=True
+        )
+    elif edition == "Trail":
+        st.markdown(
+            '<div class="rules-banner">'
+            '🥾 <b>Trail Expansion Rules:</b><br>'
+            '• 6 rounds total.<br>'
+            '• Trails travel through <i>corners</i> of spaces.<br>'
+            '• Auto-connect to Stations touching that corner.<br>'
+            '• Open trail ends do <i>not</i> count as errors.<br>'
+            '• Score half network value for connected Stations.'
+            '</div>',
+            unsafe_allow_html=True
+        )
+    elif edition == "Challenge":
+        st.markdown(
+            '<div class="rules-banner">'
+            '★ <b>Challenge Edition Rules:</b><br>'
+            '• 7 rounds total.<br>'
+            '• Trigger Special Buildings: Factories (duplicate die), Universities (free special route), Villages (bonus pts).<br>'
+            '• Complete Goals before opponents for bonus points.'
+            '</div>',
+            unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            '<div class="rules-banner">'
+            '🚂 <b>Base Game Rules:</b><br>'
+            '• 7 rounds total.<br>'
+            '• Connect Exits, extend longest Highway & Railway, avoid incomplete route errors.'
+            '</div>',
+            unsafe_allow_html=True
+        )
 
 # ---------------------------------------------------------------------------
 # Main area
 # ---------------------------------------------------------------------------
 
+edition_titles = {
+    "Base Game": "Base Game",
+    "Challenge": "Challenge Edition",
+    "Forest": "Forest Expansion (Challenge)",
+    "Trail": "Trail Expansion (Challenge)",
+}
+
 # Header
 st.markdown('<div class="rr-title">Railroad Ink</div>', unsafe_allow_html=True)
 st.markdown(
-    f'<div class="rr-subtitle">{"Challenge Edition" if challenge else "Base Game"} · Seeded Dice Roller</div>',
+    f'<div class="rr-subtitle">{edition_titles.get(edition, edition)} · Seeded Dice Roller</div>',
     unsafe_allow_html=True,
 )
 
@@ -364,36 +414,56 @@ if seed_mode == "By date":
 elif seed_mode in ("Today", "Random"):
     st.caption(f"{'Today · ' + date.today().isoformat() if seed_mode == 'Today' else 'Random seed'}")
 
-# Reset round counter when seed changes
-if st.session_state.get("last_seed") != seed_str:
+# Reset round counter when seed or edition changes
+if st.session_state.get("last_seed") != seed_str or st.session_state.get("last_edition") != edition:
     st.session_state.current_round = 0
     st.session_state.last_seed = seed_str
+    st.session_state.last_edition = edition
 if "current_round" not in st.session_state:
     st.session_state.current_round = 0
 
 # Roll
-results = roll_all_rounds(seed_str, challenge=challenge)
-labels = CHALLENGE_DICE_LABELS if challenge else BASE_DICE_LABELS
+results = roll_all_rounds(seed_str, edition=edition)
+num_rounds, _, labels = get_edition_config(edition=edition)
 
 # ---------------------------------------------------------------------------
-# Challenge cards
+# Goal / Challenge cards (Challenge, Forest, Trail)
 # ---------------------------------------------------------------------------
 
-st.markdown('<div class="challenge-cards-header">Challenge Card</div>', unsafe_allow_html=True)
+if edition != "Base Game":
+    header_titles = {
+        "Challenge": "Challenge Goals (3 Basic Cards)",
+        "Forest": "Challenge & Forest Goals (2 Basic + 1 Forest Card)",
+        "Trail": "Challenge & Trail Goals (2 Basic + 1 Trail Card)",
+    }
+    st.markdown(f'<div class="challenge-cards-header">{header_titles.get(edition, "Goal Cards")}</div>', unsafe_allow_html=True)
 
-active_cards = roll_challenge_cards(seed_str)
-card_cols = st.columns(3)
-for col, card in zip(card_cols, active_cards):
-    with col:
-        st.markdown(
-            f'<div class="challenge-card-box">'
-            f'<div class="challenge-card-id">{card.id}</div>'
-            f'<div class="challenge-card-name">{card.name}</div>'
-            f'</div>',
-            unsafe_allow_html=True,
-        )
+    active_cards = roll_challenge_cards(seed_str, edition=edition)
+    card_cols = st.columns(3)
+    for col, card in zip(card_cols, active_cards):
+        extra_class = ""
+        card_badge = ""
+        if getattr(card, "expansion", "") == "forest":
+            extra_class = "forest-card"
+            card_badge = '<div style="font-size:0.55rem;font-weight:700;color:#52b788;text-transform:uppercase;letter-spacing:0.08em;margin-top:3px">Forest Expansion Goal</div>'
+        elif getattr(card, "expansion", "") == "trail":
+            extra_class = "trail-card"
+            card_badge = '<div style="font-size:0.55rem;font-weight:700;color:#a3b18a;text-transform:uppercase;letter-spacing:0.08em;margin-top:3px">Trail Expansion Goal</div>'
+        else:
+            card_badge = '<div style="font-size:0.55rem;font-weight:700;color:#a09080;text-transform:uppercase;letter-spacing:0.08em;margin-top:3px">Basic Goal</div>'
 
-st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
+        with col:
+            st.markdown(
+                f'<div class="challenge-card-box {extra_class}">'
+                f'<div class="challenge-card-id">{card.id}</div>'
+                f'<div class="challenge-card-name">{card.name}</div>'
+                f'<div class="challenge-card-desc">{getattr(card, "description", "")}</div>'
+                f'{card_badge}'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown('<hr class="rr-divider">', unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # Rounds grid
